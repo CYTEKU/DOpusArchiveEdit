@@ -2,7 +2,7 @@
 Directory Opus script add-in that watches files opened from archives and offers to save modified files back into the original archive.
 
 <img width="632" height="439" alt="DOpusArchiveEdit" src="https://github.com/user-attachments/assets/d3a166dd-b78b-4386-ab3a-e7e85971d292" />
-
+---
 
 Directory Opus lets you open any archive like a folder, but when you open a file from there and edit it, DOpus doesn't save it back to the archive; the edited file just stays in Temp.
 This script allows you to save the edited file back to the archive seamlessly.
@@ -32,7 +32,7 @@ When a stable change is detected, the user is asked whether the new version shou
 
 This script was made for Directory Opus 13+ for Windows. I have no idea if it works on other systems.
 
-The script has 2 languages built-in: EN and RU, automatically detecting them based on your system settings.
+The script has 2 languages built-in: EN and RU, automatically detecting them based on your system settings. SAVE IN UTF-8 WITH BOM for proper Non-ASCII letters!
 
 If you want to translate the dialog boxes into any other language, just ask any AI to add your language to the script's language block - it's very simple.
 
