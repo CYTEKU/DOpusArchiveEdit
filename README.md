@@ -1,6 +1,8 @@
 # DOpusArchiveEdit
 Directory Opus script add-in that watches files opened from archives and offers to save modified files back into the original archive.
 
+---
+
 Directory Opus lets you open any archive like a folder, but when you open a file from there and edit it, DOpus doesn't save it back to the archive; the edited file just stays in Temp.
 This script allows you to save the edited file back to the archive seamlessly.
 
@@ -15,16 +17,22 @@ When a stable change is detected, the user is asked whether the new version shou
 ## Installation
 
 ### Method 1: Manual
-1. Save the code as `DOpusArchiveEdit.js` to:
+1. Save the code as `DOpusArchiveEdit.js` (in UTF-8 with BOM) to:
    `C:\Users\USERNAME\AppData\Roaming\GPSoftware\Directory Opus\Script AddIns`
 2. Restart Directory Opus.
    
 ### Method 2: Through DOpus UI
-1. Save the script file with the `.js` extension.
+1. Save the script file with the `.js` extension (in UTF-8 with BOM).
 2. In Directory Opus, open Script Management. You can open it from the **Settings** menu, or use the command `Prefs SCRIPTS`.
 3. Install the script using the **Install** command and select this `.js` file. You can also simply drag and drop the script file onto the Script Management window.
 4. Make sure the script is enabled in the script list.
 5. The script will initialize automatically. No toolbar button or manual command is required.
+
+---
+
+This script was made for Directory Opus 13+ for Windows. I have no idea if it works on other systems.
+The script has 2 languages built-in: EN and RU, automatically detecting them based on your system settings.
+If you want to translate the dialog boxes into any other language, just ask any AI to add your language to the script's language block - it's very simple.
 
 ---
 
@@ -41,6 +49,12 @@ When a stable change is detected, the user is asked whether the new version shou
 9. Changes made while the dialog is open are rechecked after it closes, with a bounded number of post-dialog rechecks.
 10. Stale tasks cancel their watchers and remove their private task folders.
 11. Shutdown cancels watchers but leaves task folders alone because an external editor may still have an open handle. Old orphan folders are cleaned at initialization after a safe retention period.
+
+---
+
+## History
+
+I recently switched to Directory Opus after using Total Commander for 20 years, and while many things in DOpus are much more advanced than in TC, a few details caused me serious inconvenience (batch file renaming is just trash, and configuring the mouse to work like in TC is simply impossible). But the biggest surprise for me was that DOpus allows you to seamlessly enter archives like folders and open files from them, yet changes made to these files are not saved. I was even more astonished when I found out that this issue is already 15 years old, and no one intends to do anything about it. I spent 3 hours with ChatGPT and created a script that fixes this problem. I have no plans to maintain or update it - it works great for me, and I hope it does for you too.
 
 ---
 
@@ -71,3 +85,6 @@ Removing a task cancels its watcher, deletes its `Script.vars` entry, and remove
 
 The normal task lifecycle is:
 `archive member` -> `task/temp copy` -> `watcher` -> `edit event` -> `settle/hash` -> `confirmation` -> `optional write-back` -> `new baseline` -> `continue watching`.
+
+---
+
