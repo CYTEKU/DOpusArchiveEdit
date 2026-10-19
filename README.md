@@ -31,7 +31,9 @@ When a stable change is detected, the user is asked whether the new version shou
 ---
 
 This script was made for Directory Opus 13+ for Windows. I have no idea if it works on other systems.
+
 The script has 2 languages built-in: EN and RU, automatically detecting them based on your system settings.
+
 If you want to translate the dialog boxes into any other language, just ask any AI to add your language to the script's language block - it's very simple.
 
 ---
