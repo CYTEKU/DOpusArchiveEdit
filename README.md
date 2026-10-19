@@ -2,6 +2,7 @@
 Directory Opus script add-in that watches files opened from archives and offers to save modified files back into the original archive.
 
 <img width="632" height="439" alt="DOpusArchiveEdit" src="https://github.com/user-attachments/assets/d3a166dd-b78b-4386-ab3a-e7e85971d292" />
+
 ---
 
 Directory Opus lets you open any archive like a folder, but when you open a file from there and edit it, DOpus doesn't save it back to the archive; the edited file just stays in Temp.
