@@ -12,7 +12,6 @@ When a stable change is detected, the user is asked whether the new version shou
 **Author:** CYTEKU  
 **License:** BSD Zero Clause License (0BSD) - do whatever you want, I don't care.
 
----
 
 ## Installation
 
@@ -36,7 +35,6 @@ The script has 2 languages built-in: EN and RU, automatically detecting them bas
 
 If you want to translate the dialog boxes into any other language, just ask any AI to add your language to the script's language block - it's very simple.
 
----
 
 ## Design
 
@@ -52,13 +50,11 @@ If you want to translate the dialog boxes into any other language, just ask any 
 10. Stale tasks cancel their watchers and remove their private task folders.
 11. Shutdown cancels watchers but leaves task folders alone because an external editor may still have an open handle. Old orphan folders are cleaned at initialization after a safe retention period.
 
----
 
 ## History
 
 I recently switched to Directory Opus after using Total Commander for 20 years, and while many things in DOpus are much more advanced than in TC, a few details caused me serious inconvenience (batch file renaming is just trash, and configuring the mouse to work like in TC is simply impossible). But the biggest surprise for me was that DOpus allows you to seamlessly enter archives like folders and open files from them, yet changes made to these files are not saved. I was even more astonished when I found out that this issue is already 15 years old, and no one intends to do anything about it. I spent 3 hours with ChatGPT and created a script that fixes this problem. I have no plans to maintain or update it - it works great for me, and I hope it does for you too.
 
----
 
 ## Design (for nerds)
 
