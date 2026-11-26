@@ -1,7 +1,8 @@
+
 # DOpusArchiveEdit
 Directory Opus script add-in that watches files opened from archives and offers to save modified files back into the original archive.
 
-<img width="632" height="439" alt="DOpusArchiveEdit" src="https://github.com/user-attachments/assets/d3a166dd-b78b-4386-ab3a-e7e85971d292" />
+<img width="645" height="470" alt="1" src="https://github.com/user-attachments/assets/1a1f058a-98b1-46f9-ab10-72d9d164a921" />
 
 ---
 
