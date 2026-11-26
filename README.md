@@ -20,6 +20,7 @@ When a stable change is detected, the user is asked whether the new version shou
 ### Method 1: Manual
 1. Save the code as `DOpusArchiveEdit.js` (in UTF-8 with BOM) to:
    `C:\Users\USERNAME\AppData\Roaming\GPSoftware\Directory Opus\Script AddIns`
+   (Simply enter /scripts into the Location Bar).
 2. Restart Directory Opus.
    
 ### Method 2: Through DOpus UI
@@ -33,24 +34,24 @@ When a stable change is detected, the user is asked whether the new version shou
 
 This script was made for Directory Opus 13+ for Windows. I have no idea if it works on other systems.
 
-The script has 2 languages built-in: EN and RU, automatically detecting them based on your system settings. SAVE IN UTF-8 WITH BOM for proper Non-ASCII letters!
+The script has 2 built-in languages: EN and RU. It selects between them using the current Directory Opus interface language. SAVE IN UTF-8 WITH BOM for proper Non-ASCII letters!
 
 If you want to translate the dialog boxes into any other language, just ask any AI to add your language to the script's language block - it's very simple.
 
 
 ## Design
 
-1. A double-click on a file inside an archive is detected by `OnDoubleClick()`.
-2. `GetArchiveInfo()` identifies the physical archive and inner member path.
-3. An existing task is reused when possible; stale tasks are removed.
-4. Otherwise the member is copied to a private directory below `%TEMP%`.
-5. The temporary file is opened with `FileType ACTION=open` and watched with `FSUtil.WatchChanges("isw")`.
-6. Filesystem events are only triggers. Size and last-write time are checked first, then SHA-256 is calculated after the file settles.
-7. A confirmation dialog is shown for a stable modified file.
-8. **Yes** writes the current stable version back with `Copy FORCE`. **No** keeps the watcher active and acknowledges that version until the next modification.
-9. Changes made while the dialog is open are rechecked after it closes, with a bounded number of post-dialog rechecks.
-10. Stale tasks cancel their watchers and remove their private task folders.
-11. Shutdown cancels watchers but leaves task folders alone because an external editor may still have an open handle. Old orphan folders are cleaned at initialization after a safe retention period.
+1. A normal double-click on a file inside an archive is handled by `OnDoubleClick()`. `GetArchiveInfo()` identifies the physical archive and normalized inner member path.
+2. An existing task is reused when the same archive member is opened again. Member-path matching is case-sensitive; if the previous temporary file is gone, its watcher and task state are removed before a new working copy is created.
+3. Otherwise, the member is copied into a unique `DAE_<timestamp>_<counter>[_attempt]` task folder under `%TEMP%\DOpusArchiveEdit`, opened with `FileType ACTION=open`, and registered with `FSUtil.WatchChanges()` using the `isw` flags.
+4. Filesystem events are triggers. The quick signature consists of file size and last-write time. If it is unchanged, the event is ignored; if it changes, the script waits for the file to settle and calculates SHA-256.
+5. The new hash is compared with the previously accepted hash. If the content is unchanged, the new metadata signature is acknowledged without showing a dialog. If the content differs, a confirmation dialog is shown. The hash is checked only after a quick-signature change; it is not an independent content-polling mechanism.
+6. **Yes** writes the current stable version back with `Copy UNATTENDED=yes QUEUE=none WHENEXISTS=replace`. The command result and every processed item are checked. **No** or closing the dialog acknowledges the displayed version while keeping the watcher active.
+7. Events received while the confirmation dialog is open are gated by the task's `busy` state. After the dialog closes, the state is saved and the file is rechecked, with a bounded number of post-dialog rechecks.
+8. Active task data is held in `Script.vars`, keyed by watcher ID. If an active task state update fails, the watcher and task registration are removed; the temporary folder is retained so an external editor is not deprived of its working file.
+9. Removing a stale task cancels its watcher and removes its state, but does not immediately delete its temporary folder. Folders are left for age-based cleanup.
+10. Orphan folders are eligible for cleanup only when they are direct children of the script's dedicated `%TEMP%` directory, match the generated `DAE_<timestamp>_<counter>[_attempt]` task-folder name, are not protected by an active task, and are at least 12 hours old. Reparse-point folders and folders whose age cannot be verified are left untouched. If active task state or a registered path is invalid, cleanup is skipped rather than guessing.
+11. Initialization and shutdown cancel existing watchers and clear the in-memory task registrations. Temporary folders are left in place because an external editor may still have an open file handle. Cleanup runs during initialization and once per hour while Opus is running.
 
 
 ## History
@@ -60,31 +61,39 @@ I recently switched to Directory Opus after using Total Commander for 20 years, 
 
 ## Design (for nerds)
 
-The script deliberately separates the archive member from the file being edited. Directory Opus exposes archive contents through a virtual filesystem, while editors normally need a real filesystem file. The script therefore creates a private temp working copy, opens it with the normal `FileType ACTION=open` handler, and watches only that real file. The archive is modified only after explicit confirmation.
+The script deliberately separates the archive member from the file being edited. Directory Opus exposes archive contents through a virtual filesystem, while editors normally need a real filesystem file. The script therefore creates a private temporary working copy, opens it with the normal `FileType ACTION=open` handler, and watches that real file. The archive is modified only after explicit confirmation.
 
-### 1. Archive Member Detection
-`OnDoubleClick()` first rejects directories and non-archive tabs, then `GetArchiveInfo()` walks `item.realpath` upward until Opus identifies the nearest archive container. The remainder is the normalized inner member path. This avoids hard-coding a particular archive format.
+ 1. Archive Member Detection
+`OnDoubleClick()` ignores early double-click notifications and directories. `GetArchiveInfo()` walks upward from `item.realpath` until `FSUtil.GetType(path, "a")` identifies the nearest archive container. `IsPathUnder()` verifies that the candidate contains the original item path; the remaining suffix becomes the normalized inner member path. No archive format is hard-coded.
 
-### 2. Task Identity and Reuse
-Each opened member is represented by a task in `Script.vars`, keyed by its watcher ID. The task stores the temp file/folder, physical archive, inner path, accepted signature, and other state. `FindTask()` reuses an existing temp copy for the same archive/member. If its temp file has vanished, the task is stale: the watcher is cancelled, state is removed, and the private folder is deleted.
+ 2. Task Identity and Reuse
+Each active member has a task stored in the `Script.vars` map and keyed by its watcher ID. The task fields are `file`, `folder`, `archive`, `inner`, `signature`, and `busy`. Physical archive paths are compared using Opus path comparison; normalized inner member paths are compared case-sensitively, so names such as `Readme.txt` and `readme.txt` remain distinct. `FindTask()` reuses the existing temporary file for the same archive/member pair. If that file has vanished, the watcher and task entry are removed; the folder is left for age-based cleanup.
 
-### 3. Temp Copy and Open
-A unique child folder under `%TEMP%\DOpusArchiveEdit` is created and the archive member is copied there. The expected filename is checked first; `FindFileByName()` recursively handles extraction layouts that preserve subdirectories. Read-Only is cleared, then the temp file is opened with `FileType ACTION=open`.
+ 3. Temp Copy and Open
+A new task gets a unique direct-child folder named `DAE_<timestamp>_<counter>[_attempt]` under `%TEMP%\DOpusArchiveEdit`. `NewTaskToken()` checks the base name and suffixes `_1` through `_100`, returning an empty token if all candidates are occupied. The archive member is copied there. The expected filename is checked first; `FindFileByName()` recursively handles extraction layouts that preserve subdirectories. The Read-Only attribute is cleared on a best-effort basis. `CreateTask()` records the initial signature, registers `FSUtil.WatchChanges()` for the single temporary file with `isw`, and saves the task under the returned watcher ID. The file is then opened through the normal file-type action. Setup failures cancel the watcher and remove the unhanded temporary copy.
 
-### 4. File Watching and Change Verification
-`FSUtil.WatchChanges()` monitors the single temp file with `isw` (single-file, size, last-write-time). Events are triggers, not proof of a content change. The quick signature is size + last-write time. After a delay the quick signature must settle; only then is SHA-256 calculated. The quick signature is checked once more after hashing, so a file that changes during hashing is not accepted as stable.
+ 4. File Watching and Change Verification
+The `isw` watcher reports changes to the individual file, including size and last-write-time changes. Its events are triggers, not proof that content changed. The quick signature is `size|last-write-time`; the full signature adds SHA-256. If the quick signature is unchanged, `ProcessChangedTask()` returns without hashing. After a quick-signature change, the script waits for a quiet period, calculates SHA-256, and checks the quick signature again to reject a file that changed during hashing. It then compares the new hash with the previously accepted hash: a match updates the metadata baseline without a confirmation dialog; a different hash proceeds to confirmation. Consequently, content changes that leave both size and last-write time unchanged are not independently detected by hashing or polling.
 
-### 5. Confirmation and Write-Back
-A stable modified file opens a custom XML confirmation dialog showing the inner member and physical archive separately. **Yes** performs a final quick-signature check; if the file changed during the dialog, the newest stable version is used. `Copy FORCE` writes it back to the member's archive directory. Success advances the accepted signature; failure leaves the old baseline because the archive still contains the previous version.
+ 5. Confirmation Dialogs
+`ShowArchiveDialog()` and `ShowArchiveChangeDialog()` use the same `ShowArchiveSections()` renderer. They supply different section layouts and retain their own dialog resource names, while width, text wrapping, control placement, and height are calculated in one place. The dialogs are built as XML and displayed through the shared dialog runner.
 
-**No/Close** acknowledges the exact stable version but keeps watching for later edits. Filesystem events that occur while the dialog is open are blocked by an in-memory busy flag, and the file is rechecked after the dialog closes. Post-dialog rechecking is bounded to avoid endless recursive processing. 
-The busy flag is persisted in `Script.vars` so filesystem events received while the confirmation dialog is open can see that the task is already being processed. The busy flag is cleared before the final state update. If the final state update fails twice, the watcher is cancelled to prevent a stale `busy=true` state from permanently blocking future events.
+ 6. Confirmation and Write-Back
+The change dialog shows the inner member and physical archive separately. Before writing after **Yes**, `ProcessChangedTask()` compares the current quick signature with the version shown in the dialog. If it changed, the script waits for a new stable signature and writes that newest stable version. `CopyItem()` runs `Copy UNATTENDED=yes QUEUE=none WHENEXISTS=replace`; it deliberately does not use `FORCE`, which can schedule replacement of an in-use destination for the next reboot. `CommandSucceeded()` requires a nonzero command result, the expected processed-item count, and no failed item. Only a successful write advances the accepted signature. A failed write keeps the old baseline.
 
-### 6. Cleanup and Lifecycle
-Removing a task cancels its watcher, deletes its `Script.vars` entry, and removes its private temp folder. During `OnInit`, existing watchers are cancelled; their folders are preserved because an external editor may still hold an open file handle. Old orphan task folders matching the script's naming scheme are deleted only when they are outside the protected set and older than `ORPHAN_FOLDER_MAX_AGE_MS`. 
+ 7. No / Close, Busy State, and Rechecks
+Before showing the confirmation dialog, the task's `busy` flag is saved in `Script.vars`, so filesystem callbacks can see that this task is already being processed. **No** or closing the dialog acknowledges the stable version and keeps watching for later changes. A dialog error or failed write keeps the old baseline and suppresses an immediate retry of that exact version. After the dialog, `busy` is cleared and saved; `RecheckAfterDialog()` checks for a newer change. Post-dialog rechecks are bounded by `MAX_POST_DIALOG_RECHECKS`.
+
+ 8. Task State and Failure Handling
+`TASK_FIELDS` is the shared field list used to serialize and restore task maps. `GetTasksMap()` is the access point for the task map. `SaveTaskOrFail()` makes one state-save attempt; if it fails, `RemoveTask()` cancels the watcher and erases the task registration. It does not retry the same save immediately, and it retains the temporary folder because an editor may still be using it. `Script.vars` is in-memory script state, not a durable task database: initialization and shutdown clear active task registrations and cancel their watchers.
+
+ 9. Cleanup and Lifecycle
+Removing a task cancels its watcher and removes its `Script.vars` entry. `TaskFolderLexical()` is the sole owner of the normalized folder/name/file relationship and deliberately does not require the folder to exist; `TaskFolderForTask()` adds the existence and reparse-point checks needed before deletion. A working folder is deleted immediately only when setup fails before the file is handed to an external editor. Otherwise, folders remain under the dedicated `%TEMP%\DOpusArchiveEdit` root. Cleanup considers only direct child folders that match the script's generated `DAE_<timestamp>_<counter>[_attempt]` task-name pattern. Active task folders are protected; a registered folder that is already absent is validated lexically and then skipped, allowing cleanup of other orphan folders to continue. Invalid task state, an unsafe registered path, a conflicting file at the folder path, or an unsafe existing managed folder aborts cleanup rather than risking deletion. Eligible orphan folders are deleted only when their creation time is at least 12 hours old. Reparse-point folders and folders whose age cannot be verified are left untouched. Cleanup runs at initialization and once per hour. Shutdown cancels watchers and clears task registrations but leaves temporary folders because an external editor may still have an open file handle. The script cannot determine whether an editor still has such a handle after its task registration is gone.
+
+Temporary working copies are not encrypted. The script does not detect whether an archive member was encrypted, so an extracted copy from a password-protected archive remains an acknowledged confidentiality risk until its temporary folder is removed.
 
 The normal task lifecycle is:
-`archive member` -> `task/temp copy` -> `watcher` -> `edit event` -> `settle/hash` -> `confirmation` -> `optional write-back` -> `new baseline` -> `continue watching`.
+`archive member` -> `task/temp copy` -> `watcher` -> `metadata change event` -> `settle/hash` -> `hash comparison` -> `confirmation (only if content changed)` -> `optional write-back` -> `new accepted baseline` -> `continue watching`.
 
 ---
 
