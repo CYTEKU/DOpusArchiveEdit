@@ -57,7 +57,7 @@ If you want to translate the dialog boxes into any other language, just ask any 
 
 ## History
 
-I recently switched to Directory Opus after using Total Commander for 20 years, and while many things in DOpus are much more advanced than in TC, a few details caused me serious inconvenience (batch file renaming is just trash, and configuring the mouse to work like in TC is simply impossible). But the biggest surprise for me was that DOpus allows you to seamlessly enter archives like folders and open files from them, yet changes made to these files are not saved. I was even more astonished when I found out that this issue is already 15 years old, and no one intends to do anything about it. I spent 3 hours with ChatGPT and created a script that fixes this problem. I have no plans to maintain or update it - it works great for me, and I hope it does for you too.
+I recently switched to Directory Opus after using Total Commander for 20 years, and while many things in DOpus are much more advanced than in TC, a few details caused me serious inconvenience (batch file renaming is just trash, and configuring the mouse to work like in TC is simply impossible). But the biggest surprise for me was that DOpus allows you to seamlessly enter archives like folders and open files from them, yet changes made to these files are not saved. I was even more astonished when I found out that this issue is already 15 years old, and no one intends to do anything about it. I spent a couple of days and created a script that fixes this problem. I have no plans to maintain or update it - it works great for me, and I hope it does for you too.
 
 
 ## Design (for nerds)
